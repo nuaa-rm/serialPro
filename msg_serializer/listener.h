@@ -48,6 +48,14 @@ namespace ms {
         };
 
         bool scan() {
+            bool any = false;
+            while (scan_once()) {
+                any = true;
+            }
+            return any;
+        }
+
+        bool scan_once() {
             int eraseSize = 0;
             if ((int)rxBuffer.size() < sizeof(Head) + sizeof(Tail)) {
                 return false;
@@ -60,7 +68,7 @@ namespace ms {
 
                 Head head;
                 memcpy(&head, p, sizeof(Head));
-                int headCheckerResult;
+                int headCheckerResult = 0;
                 for (auto checker : headCheckers) {
                     headCheckerResult = checker(head);
                     if (headCheckerResult) {
@@ -88,7 +96,7 @@ namespace ms {
 
                 Tail tail;
                 memcpy(&tail, p + sizeof(Head) + length, sizeof(Tail));
-                int tailCheckerResult;
+                int tailCheckerResult = 0;
                 for (auto checker : tailCheckers) {
                     tailCheckerResult = checker(tail, p, sizeof(Head) + length);
                     if (tailCheckerResult) {
@@ -109,8 +117,10 @@ namespace ms {
                 if (cRes && errorHandle) {
                     errorHandle(cRes-1, rxBuffer.substr(i));
                 }
-                eraseSize = i + size;
+                // 只丢掉这一帧，后面的字节留给下次 scan。原先 i+size 会清空整段缓冲。
+                eraseSize = i + sizeof(Head) + length + sizeof(Tail);
                 frameFound = true;
+                break;
             }
             rxBuffer.erase(0, eraseSize);
             return frameFound;
